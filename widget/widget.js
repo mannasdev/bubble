@@ -1062,6 +1062,16 @@
       return !a.id;
     });
     sendBtn.disabled = waiting || (!String(input.value || '').trim() && !(attachments || []).length);
+    saveDraft();
+  }
+
+  // The page reloads after every change, often while she is typing the next
+  // request. Keep what she has typed but not sent, so the reload doesn't eat it.
+  function saveDraft() {
+    try {
+      if (input.value) window.sessionStorage.setItem('bubble_draft', input.value);
+      else window.sessionStorage.removeItem('bubble_draft');
+    } catch (e) {}
   }
 
   // ---- Images she attaches: picked, pasted or dropped ----
@@ -1765,6 +1775,11 @@
     restart(sendBtn, 'sent');
     // Set before sending: the "working" signal can arrive before the reply.
     if (!working) workPath = pointedPath;
+    // Forget the draft now, so a reload mid-send can't bring back a message
+    // that already went. If sending fails, fit() saves it again.
+    try {
+      window.sessionStorage.removeItem('bubble_draft');
+    } catch (e) {}
     window
       .fetch('/__bubble/send', {
         method: 'POST',
@@ -2181,6 +2196,13 @@
   var home = toggle.getBoundingClientRect();
   jumpCursor(home.left + home.width / 2, home.top + home.height / 2);
   showAfterReload();
+  try {
+    var draft = window.sessionStorage.getItem('bubble_draft');
+    if (draft) {
+      input.value = draft;
+      fit();
+    }
+  } catch (e) {}
   var wasOpen = false;
   try {
     wasOpen = window.sessionStorage.getItem('bubble_open') === '1';
